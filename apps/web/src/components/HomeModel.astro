@@ -140,7 +140,19 @@ import poster from "../assets/stays/cottage/model-poster.jpg";
     const start = q<HTMLButtonElement>("[data-start]");
     const label = q("[data-start-label]");
     const full = q<HTMLButtonElement>("[data-full]");
-    start.addEventListener("click", async () => {
+    // Fill the screen (or go back to the page). Used by the button and by the share link.
+    const cover = (on: boolean) => {
+      box.classList.toggle("is-full", on);
+      document.documentElement.style.overflow = on ? "hidden" : "";
+      full.textContent = on ? "Close" : "Full screen";
+      // Arrived by the share link: closing lands on this section of the page.
+      if (!on && location.hash === "#3d") {
+        history.replaceState(null, "", "#model");
+        document.querySelector("#model")!.scrollIntoView({ behavior: "instant" });
+      }
+    };
+    const open = async () => {
+      if (start.disabled || !start.isConnected) return;
       start.disabled = true;
       label.textContent = "Loading the garden…";
       try {
@@ -155,7 +167,7 @@ import poster from "../assets/stays/cottage/model-poster.jpg";
           spinBtn.setAttribute("aria-pressed", String(on));
         };
         setSpin(m.spinning);
-        spinBtn.focus({ preventScroll: true });
+        if (!box.classList.contains("is-full")) spinBtn.focus({ preventScroll: true });
         spinBtn.addEventListener("click", () =>
           setSpin(spinBtn.getAttribute("aria-pressed") !== "true"),
         );
@@ -173,21 +185,27 @@ import poster from "../assets/stays/cottage/model-poster.jpg";
           }),
         );
         const setFull = (on: boolean) => {
-          box.classList.toggle("is-full", on);
-          document.documentElement.style.overflow = on ? "hidden" : "";
-          full.textContent = on ? "Close" : "Full screen";
+          cover(on);
           m.setFull(on);
-          full.focus();
+          full.focus({ preventScroll: true });
         };
+        if (box.classList.contains("is-full")) m.setFull(true);
         full.addEventListener("click", () => setFull(!box.classList.contains("is-full")));
         addEventListener("keydown", (e) => {
           if (e.key === "Escape" && box.classList.contains("is-full")) setFull(false);
         });
       } catch (e) {
         console.error(e);
+        cover(false);
         start.disabled = false;
         label.textContent = "The 3D view couldn't load. Tap to try again";
       }
-    });
+    };
+    start.addEventListener("click", open);
+    // Share link: /cottage-3d redirects to #3d, which opens the model full screen without a tap.
+    if (location.hash === "#3d") {
+      cover(true);
+      open();
+    }
   }
 </script>
