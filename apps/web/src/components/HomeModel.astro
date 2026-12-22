@@ -1,0 +1,193 @@
+---
+// 3D model of Garden Cottage (CK, 22 Dec 2026). The page ships a still picture only; three.js and
+// the model load when the visitor taps "Explore in 3D". Labelled as a model: photos stay real-only.
+import { Picture } from "astro:assets";
+import modelUrl from "../assets/models/garden-cottage.json?url";
+import poster from "../assets/stays/cottage/model-poster.jpg";
+---
+
+<section id="model" aria-labelledby="model-h">
+  <h2 id="model-h" class="t-h2 mb-2">
+    Walk around the garden
+  </h2>
+  <p class="mb-6 leading-relaxed text-stone-600">
+    The cottage, the porch and the garden that's yours for the stay. Turn it round, then switch from
+    day to evening.
+  </p>
+  <div data-model class="model-box bg-white" data-src={modelUrl}>
+    <div data-stage class="relative aspect-[4/5] overflow-hidden bg-[#4a2a5e] sm:aspect-[16/10]">
+      <Picture
+        src={poster}
+        alt="3D model of Garden Cottage in the evening: white cottage, lit porch, garden path and lawn"
+        widths={[480, 800, 1200]}
+        sizes="(min-width: 1024px) 768px, 100vw"
+        formats={["avif", "webp"]}
+        fallbackFormat="jpg"
+        class="absolute inset-0 h-full w-full object-cover"
+      />
+      <button
+        type="button"
+        data-start
+        class="absolute inset-0 flex cursor-pointer items-end justify-center pb-6"
+      >
+        <span class="inline-flex min-h-12 items-center rounded bg-white px-6 font-medium text-stone-800 shadow-md">
+          <span data-start-label aria-live="polite">
+            Explore in 3D
+          </span>
+        </span>
+      </button>
+    </div>
+    <div data-controls hidden>
+      <div class="flex flex-wrap items-center gap-2 pt-3">
+        <div class="seg" role="group" aria-label="Time of day">
+          <button type="button" data-time="day" aria-pressed="false">
+            Day
+          </button>
+          <button type="button" data-time="evening" aria-pressed="true">
+            Evening
+          </button>
+        </div>
+        <div class="seg">
+          <button type="button" data-spin aria-pressed="false">
+            Spin
+          </button>
+        </div>
+        <div class="seg" role="group" aria-label="View">
+          <button type="button" data-view="front">
+            Front
+          </button>
+          <button type="button" data-view="porch">
+            Porch
+          </button>
+          <button type="button" data-view="above">
+            Above
+          </button>
+          <button type="button" data-view="back">
+            Back
+          </button>
+        </div>
+        <button type="button" data-full class="btn-secondary px-4 sm:ml-auto">
+          Full screen
+        </button>
+      </div>
+    </div>
+  </div>
+  <p class="mt-3 text-sm text-stone-600">
+    This is a 3D model, so small details differ. The photos show the real home.
+  </p>
+</section>
+
+<style>
+  .seg {
+    display: flex;
+    border: 1px solid #d6d3d1;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .seg button {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 14px;
+    font-weight: 500;
+    color: #292524;
+    background: #fff;
+    cursor: pointer;
+  }
+  .seg button + button {
+    border-left: 1px solid #d6d3d1;
+  }
+  .seg button:hover {
+    background: #f5f5f4;
+  }
+  .seg button:focus-visible {
+    outline-offset: -3px;
+  }
+  .seg button[aria-pressed="true"] {
+    background: var(--color-forest);
+    color: #fff;
+  }
+  .model-box :global(canvas) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: grab;
+  }
+  .model-box.is-full {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+  }
+  .model-box.is-full [data-stage] {
+    flex: 1;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+  .model-box.is-full [data-controls] {
+    padding: 0 16px max(12px, env(safe-area-inset-bottom));
+  }
+</style>
+
+<script>
+  import type { ViewName } from "../scripts/cottage-3d";
+
+  const box = document.querySelector<HTMLElement>("[data-model]");
+  const q = <T extends HTMLElement>(s: string) => box!.querySelector<T>(s)!;
+  if (box) {
+    const start = q<HTMLButtonElement>("[data-start]");
+    const label = q("[data-start-label]");
+    const full = q<HTMLButtonElement>("[data-full]");
+    start.addEventListener("click", async () => {
+      start.disabled = true;
+      label.textContent = "Loading the garden…";
+      try {
+        const { mountCottage } = await import("../scripts/cottage-3d");
+        const m = await mountCottage(q("[data-stage]"), box.dataset.src!);
+        start.remove();
+        q("[data-controls]").hidden = false;
+        // Turns slowly by itself; choosing a view stops it, and Spin starts it again.
+        const spinBtn = q("[data-spin]");
+        const setSpin = (on: boolean) => {
+          m.spin(on);
+          spinBtn.setAttribute("aria-pressed", String(on));
+        };
+        setSpin(m.spinning);
+        spinBtn.focus({ preventScroll: true });
+        spinBtn.addEventListener("click", () =>
+          setSpin(spinBtn.getAttribute("aria-pressed") !== "true"),
+        );
+        box.querySelectorAll<HTMLElement>("[data-view]").forEach((b) =>
+          b.addEventListener("click", () => {
+            setSpin(false);
+            m.view(b.dataset.view as ViewName);
+          }),
+        );
+        const times = box.querySelectorAll<HTMLElement>("[data-time]");
+        times.forEach((b) =>
+          b.addEventListener("click", () => {
+            times.forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+            m.time(b.dataset.time === "evening");
+          }),
+        );
+        const setFull = (on: boolean) => {
+          box.classList.toggle("is-full", on);
+          document.documentElement.style.overflow = on ? "hidden" : "";
+          full.textContent = on ? "Close" : "Full screen";
+          m.setFull(on);
+          full.focus();
+        };
+        full.addEventListener("click", () => setFull(!box.classList.contains("is-full")));
+        addEventListener("keydown", (e) => {
+          if (e.key === "Escape" && box.classList.contains("is-full")) setFull(false);
+        });
+      } catch (e) {
+        console.error(e);
+        start.disabled = false;
+        label.textContent = "The 3D view couldn't load. Tap to try again";
+      }
+    });
+  }
+</script>
