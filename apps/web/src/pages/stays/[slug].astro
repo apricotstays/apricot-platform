@@ -9,6 +9,7 @@ import TrustLine from "../../components/TrustLine.astro";
 import AvailabilityCalendar from "../../components/AvailabilityCalendar.astro";
 import GuestReviews from "../../components/GuestReviews.astro";
 import PhotoViewer from "../../components/PhotoViewer.astro";
+import HomeModel from "../../components/HomeModel.astro";
 import {
   fromLine,
   properties,
@@ -301,6 +302,8 @@ const jsonLd = {
             </h2>
             <p class="leading-relaxed text-stone-600">{p.description}</p>
           </section>
+
+          {p.slug === "garden-cottage" && <HomeModel />}
 
           {namedRooms.length > 0 && (
             <section id="rooms" aria-labelledby="rooms-h">
